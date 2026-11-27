@@ -4,6 +4,8 @@
 
 Live-tested on **2026-11-27 (UTC)** from a Korean IP with plain `requests`, no login and no API key. The collected sample in `samples/douban_sample.csv` holds **20 real rows** from that run.
 
+The complete research record for **all 16 platforms** that were probed (including the ones that are blocked and why) is in [`docs/ALL_PLATFORMS_TESTED.md`](docs/ALL_PLATFORMS_TESTED.md).
+
 ### What it collects
 
 Chinese-language reception of Korean dramas and films is nearly invisible on English platforms; Douban's review feed is the open door into it, with a real vote metric.
