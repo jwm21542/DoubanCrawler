@@ -1,0 +1,163 @@
+# DoubanCrawler
+
+### Reads Douban's site-wide review feed: Chinese-language reviews with 有用 (useful) votes, 回应 (reply) counts, author and date-time.
+
+Live-tested on **2026-11-27 (UTC)** from a Korean IP with plain `requests`, no login and no API key. The collected sample in `samples/douban_sample.csv` holds **20 real rows** from that run.
+
+### What it collects
+
+Chinese-language reception of Korean dramas and films is nearly invisible on English platforms; Douban's review feed is the open door into it, with a real vote metric.
+
+### How it gets the data
+
+**Server-rendered HTML** on the review feed.
+
+```
+GET https://movie.douban.com/review/best/?start=<n*20>         (10 reviews per page)
+```
+
+* Selector `.review-item`; per item `.name` (author), `.main-meta` (`2026-11-26 13:15:04`), `.subject-img img[alt]` (title reviewed), `h2 a` (review title), `.short-content` (excerpt), `.action-btn.up` (有用 votes), `.reply` (`35回应`).
+* `post_detail` is the **excerpt** the feed serves; the full text only appears after the page's JS 展开 (expand).
+* **Not reachable without login:** Douban group topics (`/group/topic/<id>/` → `403 没有访问权限`) and subject-scoped review tabs (they redirect to `sec.douban.com` verification). The site-wide review feed used here needs neither.
+
+### Required Libraries
+
+```
+python -m pip install -r requirements.txt
+```
+
+`requests`, `beautifulsoup4`, `lxml` — nothing else. No browser, no account, no token.
+
+### Usage
+
+```
+python DoubanCrawler.py                                   # defaults, 20-ish rows
+python DoubanCrawler.py --limit 50 --out my_run.csv
+```
+
+| Flag | Default | Meaning |
+|------|---------|---------|
+| `--url` | `https://movie.douban.com/review/best/` | review feed URL |
+| `--pages` | `1` | pages to read (20 items per `start` step, 10 reviews per page) |
+| `--limit` | `25` | max rows |
+| `--out` | `DoubanCrawlerResults.csv` | output CSV path |
+
+Examples:
+
+```
+python DoubanCrawler.py --limit 5 --out quick.csv
+```
+
+The CSV is written UTF-8 with a BOM so Excel opens Korean/Chinese text correctly.
+
+### Output schema
+
+`post_detail, platform, post_like, post_created_time, post_source, genre, author, title, topic, language, post_id`
+
+| HTML element | Column |
+|--------------|--------|
+| `.short-content` | `post_detail` (excerpt) |
+| `.name` | `author` |
+| `.main-meta` | `post_created_time` (exact, UTC) |
+| `.action-btn.up` | `post_like` |
+| `.subject-img img[alt]` | `title` |
+| `h2 a` (+ `[35回应]`) | `topic` |
+| `.review-item#<id>` | `post_id` |
+
+`post_created_time` is **UTC** in `YYYY-MM-DD HH:MM:SS`.
+
+### Notes and limits
+
+* Bodies are excerpts (roughly 150-250 characters) - enough for topic modelling, not for reading a full review.
+* The feed is site-wide (`/review/best/`, i.e. most-popular reviews), not filtered to Korean titles; filter on `title`/`topic` after collecting.
+* Rows are Chinese-language (`language = Chinese`); text is stored as-is, no translation.
+
+Because the feed is not Korean-specific, pair it with a title filter (e.g. K-drama names) when you want Korean content only.
+
+### Tests
+
+```
+python -m tests.test_parsers
+```
+
+crawl() is exercised offline against `tests/fixtures/douban_best.html` (one trimmed `.review-item`). No network is needed for the tests.
+
+### Etiquette
+
+The crawler waits 0.8 s between calls to the same host (1.5 s on rate-limited APIs) and backs off on `429/5xx`. Keep that pacing: the sites rate-limit by IP, and a fast loop gets the whole block page instead of data.
+
+---
+
+# 더우반 크롤러 — 더우반(movie.douban.com) 리뷰 크롤러
+
+### 더우반 전체 리뷰 피드에서 중국어 리뷰를 수집합니다. '유용(有用)' 투표수, 댓글(回应) 수, 작성자, 날짜·시각이 포함됩니다.
+
+**2026-11-27(UTC)** 한국 IP에서 일반 `requests`로, 로그인·API 키 없이 실제 테스트했습니다. `samples/douban_sample.csv`에는 그 실행에서 나온 **실제 20행**의 결과가 들어 있습니다.
+
+### 무엇을 수집하나
+
+한국 드라마·영화에 대한 중국어권 반응은 영어권 플랫폼에서는 거의 보이지 않습니다. 더우반 리뷰 피드는 그 반응을 볼 수 있는 열린 통로이고, 실제 투표 지표(有用)가 있습니다.
+
+### 동작 방식
+
+**서버 렌더링 HTML**(리뷰 피드)입니다.
+
+```
+GET https://movie.douban.com/review/best/?start=<n*20>         (페이지당 10개)
+```
+
+* `.review-item` 블록: `.name`(작성자), `.main-meta`(날짜·시각), `.subject-img img[alt]`(작품명),
+  `h2 a`(리뷰 제목), `.short-content`(발췌), `.action-btn.up`(유용 투표), `.reply`(`35回应`)
+* `post_detail`은 **발췌문**입니다. 전문은 페이지의 '展开' 클릭 후에만 로드됩니다
+* **로그인 없이는 불가:** 그룹 토픽(`/group/topic/<id>/` → `403 没有访问权限`), 작품별 리뷰 탭
+  (`sec.douban.com` 인증으로 리다이렉트). 여기서 쓰는 전체 리뷰 피드는 둘 다 필요 없습니다.
+
+### 설치
+
+```
+python -m pip install -r requirements.txt
+```
+
+`requests`, `beautifulsoup4`, `lxml` 세 개면 됩니다. 브라우저도, 계정도, 토큰도 필요 없습니다.
+
+### 사용법
+
+```
+python DoubanCrawler.py                          # 기본값 실행
+python DoubanCrawler.py --limit 50 --out my_run.csv
+```
+
+| 옵션 | 기본값 | 설명 |
+|------|--------|------|
+| `--url` | `https://movie.douban.com/review/best/` | 리뷰 피드 URL |
+| `--pages` | `1` | 읽을 페이지 수 |
+| `--limit` | `25` | 최대 행 수 |
+| `--out` | `DoubanCrawlerResults.csv` | 출력 CSV 경로 |
+
+CSV는 UTF-8(BOM)으로 저장되어 엑셀에서 한글·중국어가 깨지지 않습니다.
+
+### 출력 컬럼
+
+`post_detail, platform, post_like, post_created_time, post_source, genre, author, title, topic, language, post_id`
+
+`post_created_time`은 **UTC** 기준 `YYYY-MM-DD HH:MM:SS` 형식입니다.
+
+### 주의사항
+
+* 본문이 발췌(약 150~250자)라 전문 독해보다는 주제 분석용입니다.
+* 피드가 한국 작품 전용이 아니므로 수집 후 `title`/`topic`으로 걸러야 합니다.
+* 중국어 원문을 그대로 저장합니다(번역 없음).
+
+### 테스트
+
+```
+python -m tests.test_parsers
+```
+
+네트워크 없이 수집해 둔 fixture로 파서를 검증합니다.
+
+### 수집 예절
+
+같은 호스트에 0.8초 간격(속도 제한이 있는 API는 1.5초)을 두고, `429/5xx`에서는 백오프합니다.
+사이트는 IP 기준으로 요청을 제한하므로 이 속도를 유지해 주세요. 빠르게 반복하면 데이터 대신 차단
+페이지가 돌아옵니다.
